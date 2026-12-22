@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Connect accounts (Plaid Sandbox)</title>
+  <script src="https://cdn.plaid.com/link/v2/stable/link-initialize.js"></script>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 40rem; margin: 3rem auto; padding: 0 1rem; }
+    button { font-size: 1rem; padding: 0.6rem 1.2rem; cursor: pointer; }
+    #status { margin-top: 1rem; white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+  <h1>Link bank accounts</h1>
+  <p>Pass 1 uses Plaid Sandbox. Supported account types: checking, savings, and credit card.</p>
+  <button id="link-btn" type="button">Connect with Plaid</button>
+  <div id="status"></div>
+  <script>
+    const statusEl = document.getElementById('status');
+  const setStatus = (msg) => { statusEl.textContent = msg; };
+
+  document.getElementById('link-btn').addEventListener('click', async () => {
+    setStatus('Creating link token…');
+    const tokenRes = await fetch('/api/plaid/link/token', { method: 'POST' });
+    const tokenBody = await tokenRes.json();
+    if (!tokenRes.ok) {
+      setStatus('Error: ' + (tokenBody.error || tokenRes.statusText));
+      return;
+    }
+
+    const handler = Plaid.create({
+      token: tokenBody.link_token,
+      onSuccess: async (public_token) => {
+        setStatus('Exchanging public token…');
+        const exRes = await fetch('/api/plaid/link/exchange', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ public_token }),
+        });
+        const exBody = await exRes.json();
+        if (!exRes.ok) {
+          setStatus('Exchange error: ' + (exBody.error || exRes.statusText));
+          return;
+        }
+        setStatus('Linked item ' + exBody.plaid_item_id + ' (id ' + exBody.item_id + '). Run plaid:sync with your date range.');
+      },
+      onExit: (err) => {
+        if (err) setStatus('Link exited: ' + JSON.stringify(err));
+      },
+    });
+    handler.open();
+  });
+  </script>
+</body>
+</html>
