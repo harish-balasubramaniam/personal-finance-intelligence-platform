@@ -16,10 +16,44 @@ Module: `github.com/harish-balasubramaniam/personal-finance-intelligence-platfor
 cp .env.example .env
 ./artisan key:generate   # required for encrypting Plaid access tokens
 
-# Postgres (local defaults match the Cloud Agent environment start script)
-# DB_HOST=127.0.0.1 DB_PORT=5432 DB_DATABASE=goravel DB_USERNAME=goravel DB_PASSWORD=goravel
-
 go mod download
+```
+
+### PostgreSQL (macOS / local)
+
+`.env.example` expects a database **`goravel`** and user **`goravel`** / password **`goravel`** on `127.0.0.1:5432`. If `go run . artisan migrate` fails with `password authentication failed for user "goravel"`, your machine is using different Postgres credentials — pick one:
+
+**Option A — Docker (recommended, matches `.env.example` verbatim)**
+
+```bash
+docker compose up -d postgres
+# wait until healthy, then:
+go run . artisan migrate
+go run .
+```
+
+If port `5432` is already in use (Homebrew Postgres, Postgres.app, etc.), stop that service or change the compose port mapping (e.g. `"5433:5432"`) and set `DB_PORT=5433` in `.env`.
+
+**Option B — Use your existing local Postgres**
+
+Edit `.env` so `DB_USERNAME`, `DB_PASSWORD`, and `DB_DATABASE` match a role/database you already have (often your macOS username for Postgres.app). Then create an empty database if needed and run migrate:
+
+```bash
+createdb personal_finance   # example; use your DB_DATABASE name
+go run . artisan migrate
+go run .
+```
+
+**Option C — Create the `goravel` role on your existing server** (superuser `psql`)
+
+```sql
+CREATE ROLE goravel LOGIN PASSWORD 'goravel' CREATEDB;
+CREATE DATABASE goravel OWNER goravel;
+```
+
+### Run
+
+```bash
 go run . artisan migrate
 go run .
 ```
